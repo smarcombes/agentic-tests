@@ -2,12 +2,14 @@
 import {parseArgs} from 'node:util';
 import {appendFile,readFile,realpath,writeFile} from 'node:fs/promises';
 import path from 'node:path';
+import {stagingCommand} from './staging-cli.js';
 import {discover,git} from './core.js';
 import {run} from './runner.js';
 import {add} from './add.js';
 async function main(){
+ if(process.argv[2]==='staging'){process.exitCode=await stagingCommand(process.argv.slice(3));return;}
  const {values,positionals}=parseArgs({allowPositionals:true,options:{full:{type:'boolean'},json:{type:'boolean'},auth:{type:'string'},help:{type:'boolean'},repo:{type:'string'},id:{type:'string'},check:{type:'string',multiple:true},type:{type:'string'},path:{type:'string',multiple:true},model:{type:'string'},file:{type:'string'}}});
- if(values.help){console.log('judge [run|list|init|add] [--repo PATH] [--full] [--json] [--auth auto|local|api]\njudge add --id ID --check TEXT [--check TEXT] [--type checklist|sync] [--path PATH] [--model MODEL] [--file FILE]');return;}
+ if(values.help){console.log('judge staging --help\njudge [run|list|init|add] [--repo PATH] [--full] [--json] [--auth auto|local|api]\njudge add --id ID --check TEXT [--check TEXT] [--type checklist|sync] [--path PATH] [--model MODEL] [--file FILE]');return;}
  const command=positionals[0]??'run';if(positionals.length>1||!['init','list','run','add'].includes(command))throw Error('Unknown command. Use judge --help');
  if(values.auth&&!['auto','local','api'].includes(values.auth))throw Error('auth must be auto, local or api');
  const root=await realpath(path.resolve(values.repo??process.cwd()));if(await realpath(git(root,['rev-parse','--show-toplevel']).trim())!==root)throw Error('Run Judge from the Git repository root');

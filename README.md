@@ -5,8 +5,8 @@ Write assertions such as “Every private API route checks the session before re
 user data” or “The documented endpoints match the implementation.” Judge launches
 a Claude agent for each assertion and reports PASS, FAIL or ERROR with details.
 
-This version reviews source files. It cannot run your app, use a browser or execute
-shell commands. Keep Vitest, Jest or other executable tests alongside it.
+The default `run` command reviews source files without a browser or shell. The dedicated
+`staging` command verifies deployed browser journeys. Keep Vitest, Jest or other executable tests alongside it.
 
 ## Requirements
 
@@ -243,3 +243,39 @@ publishes or needs npm or Anthropic credentials.
 
 [MIT](LICENSE) © 2026 Severin MARCOMBES. Third-party dependencies retain their own
 licenses; the Claude Agent SDK and service are subject to Anthropic's terms.
+
+## Stage a browser journey
+
+Judge's original `run` command still evaluates source assertions. Use `staging` for executable browser acceptance checks. The target is a **dedicated disposable staging host** chosen by the supervisor. Never pass a customer or production domain, personal cookies, or a live user's credentials. The origin and expected Git SHA come separately from the checked-out suite.
+
+```sh
+npx playwright-core install chromium
+node dist/cli.js staging --repo /path/to/product --file test/staging/plan.json \
+  --origin https://your-staging.example --sha "$PRODUCT_SHA" --json
+```
+
+Serve the exact public SHA from `/lsf-version.txt`. A fresh, sandboxed Chromium context checks the marker before supplying credentials and after completing the journey. Add `--headed` to watch; Linux without a display can use `xvfb-run -a`. Set `JUDGE_CHROMIUM_PATH` when using a compatible installed executable. Chromium's OS sandbox stays enabled. No personal profile or remote-debugging connection is used.
+
+```json
+{"version":1,"id":"counter","steps":[
+  {"op":"expect","selector":"h1","value":"Counter"},
+  {"op":"click","selector":"#increase"},
+  {"op":"expect","selector":"output","value":"1"},
+  {"op":"reload"},
+  {"op":"expect","selector":"output","value":"1"}
+]}
+```
+
+The journey starts at `/`. Supported steps are `fill`, `click`, `reload`, and `expect` (visible element containing text). End with an assertion. Use stable locators. The suite cannot execute shell or browser JavaScript or choose the origin. Off-origin requests/redirects, popups and WebSockets are blocked. The runner is for same-origin test sites; self-host necessary assets. Network isolation at the VM level remains necessary when testing untrusted application code. Limit 60 steps and 180 seconds per journey.
+
+Use `--session-stdin` to read a freshly minted **staging-only** session cookie as JSON with exactly `name` and `value` from a pipe. Judge restricts it to the supplied HTTPS host, HttpOnly, SameSite Strict and a fresh context. The supervising application must issue and revoke the ephemeral account/token. Judge never signs in as a real user, prints the cookie, or requests a production account. Pass neither credentials nor session storage in the plan or argv. Credentialed runs never produce screen captures. Screenshots from synthetic, unauthenticated runs require `--screenshots` and are stored under the local private `.judge/artifacts` directory. Do not retain screenshots of private data.
+
+Exit 0 means every assertion passed, 1 means a functional assertion failed and 2 means invalid input, wrong version, policy/runner failure, or interruption. JSON results carry the origin, expected SHA, ordered step statuses and evidence paths plus hashes. Old cache entries cannot satisfy staging checks.
+
+### Optional disposable desktop
+
+Build the isolated Linux image with `docker build -f qa/desktop/Dockerfile -t judge-isolated .`. Start an ephemeral container without host networking, host display sockets, personal directories, Docker socket or host devices. Mount only the synthetic suite files read-only, preferably on a network restricted to the staging origin. Run it with the platform's supported **non-root, sandboxed Chromium** policy. The entrypoint creates a private Xvfb display and launches Judge as an unprivileged user. The desktop capability adds typed `{"op":"desktop-click","x":120,"y":150}` and `{"op":"desktop-key","key":"Tab"}` actions for controlled native interactions. Allowed keys are Tab, Return, Escape, Up, Down and space. Native steps must end in a verifiable browser assertion. Production desktop automation, shell injection and disclosure of host clipboard are outside this capability. Closing the container discards the desktop.
+
+### Verification
+
+Run `npm test` for compatibility and guardrail tests. Run `npm run test:browser` with a supported local Chromium for a real fixture that exercises clicks, persistent state, target mismatch, off-origin denial and an intentional failure. Set `JUDGE_TEST_HEADED=1` under a display to run the happy path in both modes.
