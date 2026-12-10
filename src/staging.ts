@@ -417,7 +417,15 @@ export async function staging(
     }
     close();
     await closed;
-    release?.();
+    try {
+      release?.();
+    } catch {
+      if (!code && !signal.aborted) {
+        status = 'error';
+        code = 'CHROME_STATE_UNAVAILABLE';
+        reason = new ChromeError(code).message;
+      }
+    }
     signal.removeEventListener('abort', close);
   }
   return {

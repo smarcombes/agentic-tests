@@ -169,7 +169,12 @@ export function guard(options: GuardOptions = {}) {
           const release = () => {
             if (!done) {
               done = true;
-              unlinkSync(file);
+              try {
+                unlinkSync(file);
+              } catch (e) {
+                if (!absent(e))
+                  throw new ChromeError('CHROME_STATE_UNAVAILABLE');
+              }
             }
           };
           try {
