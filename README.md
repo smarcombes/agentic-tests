@@ -253,7 +253,9 @@ node dist/cli.js staging --repo /path/to/product --file test/staging/plan.json \
   --origin http://localhost:3000 --sha "$PRODUCT_SHA" --json
 ```
 
-Serve the exact public SHA from `/lsf-version.txt`. A fresh local Chrome context checks the marker before supplying credentials and after completing the journey. Add `--headed` to watch; omit it for headless execution. Set `JUDGE_CHROME_PATH` to an absolute executable path for a nonstandard installation. No browser download is required. Chromium's OS sandbox stays enabled. No personal profile or remote-debugging connection is used.
+For a plain development server without a revision marker, replace `--sha "$PRODUCT_SHA"` with `--local`. This accepts only loopback, disables credential injection, and reports `sha: null` and `revisionVerified: false`. Use the SHA-bound mode for a release check.
+
+In SHA-bound mode, serve the exact public SHA from `/lsf-version.txt`. A fresh local Chrome context checks the marker before supplying credentials and after completing the journey. Add `--headed` to watch; omit it for headless execution. Set `JUDGE_CHROME_PATH` to an absolute executable path for a nonstandard installation. No browser download is required. Chromium's OS sandbox stays enabled. No personal profile or remote-debugging connection is used.
 
 ```json
 {"version":1,"id":"counter","steps":[

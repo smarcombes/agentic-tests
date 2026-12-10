@@ -73,7 +73,8 @@ export async function planFrom(root: string, file: string) {
 export interface Settings {
   root: string;
   origin: string;
-  sha: string;
+  sha?: string;
+  local?: boolean;
   plan: Plan;
   headed?: boolean;
   screenshots?: boolean;
@@ -104,7 +105,9 @@ export async function staging(input: Settings) {
   const { sha, root } = input,
     origin = normalizeOrigin(input.origin),
     plan = stagingPlan.parse(input.plan);
-  if (!/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(sha))
+  if (input.local && (!['127.0.0.1','localhost','[::1]'].includes(new URL(origin).hostname) || input.cookie || sha))
+    throw Error('Local development runs require loopback without credentials or a claimed revision');
+  if (!input.local && (!sha || !/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(sha)))
     throw Error('Expected full Git SHA');
   const stop = AbortSignal.timeout(180000);
   const signal = input.signal ? AbortSignal.any([input.signal, stop]) : stop;
@@ -125,7 +128,7 @@ export async function staging(input: Settings) {
   signal.addEventListener('abort', close, { once: true });
   // The target marker is checked before sending any browser authentication.
   try {
-    await version(origin, sha, signal);
+    if(sha) await version(origin, sha, signal);
     signal.throwIfAborted();
     const executablePath = process.env.JUDGE_CHROME_PATH;
     if (executablePath && !path.isAbsolute(executablePath))
@@ -247,7 +250,7 @@ export async function staging(input: Settings) {
         );
       }
     }
-    await version(origin, sha, signal);
+    if(sha) await version(origin, sha, signal);
     if (blocked) throw new VerdictError('error', 'Origin policy denied');
     status = 'passed';
   } catch (e) {
@@ -295,7 +298,8 @@ export async function staging(input: Settings) {
     id: plan.id,
     status,
     origin,
-    sha,
+    sha: sha ?? null,
+    revisionVerified: Boolean(sha) && status === 'passed',
     reason,
     evidence: artifacts,
     steps: rows,

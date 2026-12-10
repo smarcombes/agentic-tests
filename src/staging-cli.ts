@@ -13,13 +13,14 @@ export async function stagingCommand(args: string[]) {
       origin: { type: 'string' },
       sha: { type: 'string' },
       headed: { type: 'boolean' },
+      local: { type: 'boolean' },
       screenshots: { type: 'boolean' },
       'session-stdin': { type: 'boolean' },
     },
   });
   if (v.help) {
     console.log(
-      'judge staging --file plan.json --origin https://your-staging --sha <full-git-sha> [--repo path] [--headed] [--session-stdin] [--screenshots] [--json]',
+      'judge staging --file plan.json --origin https://your-staging (--sha <full-git-sha> | --local) [--repo path] [--headed] [--session-stdin] [--screenshots] [--json]',
     );
     return 0;
   }
@@ -28,7 +29,7 @@ export async function stagingCommand(args: string[]) {
   process.once('SIGINT', cancel);
   process.once('SIGTERM', cancel);
   try {
-    if (!v.file || !v.origin || !v.sha)
+    if (!v.file || !v.origin || (!v.sha && !v.local) || (v.local && (v.sha || v['session-stdin'])))
       throw Error('Missing required staging arguments');
     const root = await realpath(v.repo ?? process.cwd());
     let cookie;
@@ -48,6 +49,7 @@ export async function stagingCommand(args: string[]) {
       sha: v.sha,
       plan: await planFrom(root, v.file),
       headed: v.headed,
+      local: v.local,
       screenshots: v.screenshots,
       cookie,
       signal: controller.signal,

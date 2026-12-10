@@ -45,6 +45,10 @@ try {
     assert.equal(result.status, 'passed');
     assert.equal(result.evidence.length, 1);
   }
+  marker='no-release-marker';
+  const dev=await staging({origin, root, local:true,plan});
+  assert.equal(dev.status,'passed');assert.equal(dev.sha,null);assert.equal(dev.revisionVerified,false);
+  marker=sha;
   const bad = structuredClone(plan);
   bad.steps[0].value = 'This must fail';
   assert.equal(

@@ -115,3 +115,11 @@ test('local Chrome only: browser plans cannot drive the OS desktop', () => {
     assert.equal(stagingPlan.safeParse({...plan,steps:[step,...plan.steps]}).success,false);
   assert.equal(normalizeOrigin('http://localhost:3000'),'http://localhost:3000');
 });
+test('marker-free development refuses remote origins, claimed SHAs and credential injection before any request',async t=>{
+  let requests=0;
+  t.mock.method(globalThis,'fetch',async()=>{requests++;return new Response('');});
+  const base={root:tmpdir(),origin:'http://localhost:3000',plan:stagingPlan.parse(plan),local:true};
+  for(const extra of [{origin},{sha},{cookie:{name:'mock',value:'mock'}}])
+    await assert.rejects(staging({...base,...extra}),/loopback/);
+  assert.equal(requests,0);
+});
