@@ -109,3 +109,9 @@ test('CLI reports invalid input as JSON with exit 2 without exposing credential 
     assert(!String(e.stdout).includes('secret-cookie'));
   }
 });
+
+test('local Chrome only: browser plans cannot drive the OS desktop', () => {
+  for (const step of [{op:'desktop-click',x:10,y:15},{op:'desktop-key',key:'Return'}])
+    assert.equal(stagingPlan.safeParse({...plan,steps:[step,...plan.steps]}).success,false);
+  assert.equal(normalizeOrigin('http://localhost:3000'),'http://localhost:3000');
+});

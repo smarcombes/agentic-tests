@@ -13,14 +13,13 @@ export async function stagingCommand(args: string[]) {
       origin: { type: 'string' },
       sha: { type: 'string' },
       headed: { type: 'boolean' },
-      desktop: { type: 'boolean' },
       screenshots: { type: 'boolean' },
       'session-stdin': { type: 'boolean' },
     },
   });
   if (v.help) {
     console.log(
-      'judge staging --file plan.json --origin https://your-staging --sha <full-git-sha> [--repo path] [--headed] [--desktop] [--session-stdin] [--screenshots] [--json]',
+      'judge staging --file plan.json --origin https://your-staging --sha <full-git-sha> [--repo path] [--headed] [--session-stdin] [--screenshots] [--json]',
     );
     return 0;
   }
@@ -49,7 +48,6 @@ export async function stagingCommand(args: string[]) {
       sha: v.sha,
       plan: await planFrom(root, v.file),
       headed: v.headed,
-      desktop: v.desktop,
       screenshots: v.screenshots,
       cookie,
       signal: controller.signal,

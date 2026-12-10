@@ -1,4 +1,4 @@
-// Disposable HTTPS fixture. Provision a locally trusted TLS certificate for localhost in the container.
+// Local HTTPS fixture with an existing trusted loopback certificate.
 import { createServer } from 'node:https';
 import { randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';

@@ -25,19 +25,6 @@ const steps = z.discriminatedUnion('op', [
     .strict(),
   z.object({ op: z.literal('expect'), selector, value: text }).strict(),
   z.object({ op: z.literal('reload') }).strict(),
-  z
-    .object({
-      op: z.literal('desktop-click'),
-      x: z.number().int().min(0).max(1279),
-      y: z.number().int().min(0).max(719),
-    })
-    .strict(),
-  z
-    .object({
-      op: z.literal('desktop-key'),
-      key: z.enum(['Tab', 'Return', 'Escape', 'Down', 'Up', 'space']),
-    })
-    .strict(),
 ]);
 export const stagingPlan = z
   .object({
@@ -92,7 +79,6 @@ export interface Settings {
   screenshots?: boolean;
   cookie?: Session;
   signal?: AbortSignal;
-  desktop?: boolean;
 }
 class VerdictError extends Error {
   constructor(
@@ -141,16 +127,13 @@ export async function staging(input: Settings) {
   try {
     await version(origin, sha, signal);
     signal.throwIfAborted();
-    if (
-      plan.steps.some((s) => s.op.startsWith('desktop-')) &&
-      (!input.desktop || !input.headed)
-    )
-      throw Error('Desktop suite requires an isolated headed runner');
-    if (input.desktop) await (await import('./desktop.js')).checkDesktop();
+    const executablePath = process.env.JUDGE_CHROME_PATH;
+    if (executablePath && !path.isAbsolute(executablePath))
+      throw new VerdictError('error', 'JUDGE_CHROME_PATH must be absolute');
     browser = await chromium.launch({
+      ...(executablePath ? { executablePath } : { channel: 'chrome' }),
       headless: !input.headed,
       chromiumSandbox: true,
-      executablePath: process.env.JUDGE_CHROMIUM_PATH || undefined,
       timeout: 30000,
       args: [
         '--disable-background-networking',
@@ -158,7 +141,7 @@ export async function staging(input: Settings) {
         '--disable-breakpad',
         '--disable-component-update',
       ],
-    });
+    }).catch(() => { throw new VerdictError('error', 'Could not launch local Google Chrome. Install Chrome or set JUDGE_CHROME_PATH to its executable.'); });
     signal.throwIfAborted();
     const ctx = await browser.newContext({
       serviceWorkers: 'block',
@@ -228,8 +211,6 @@ export async function staging(input: Settings) {
       try {
         if (s.op === 'reload') {
           await page.reload({ waitUntil: 'domcontentloaded' });
-        } else if (s.op === 'desktop-click' || s.op === 'desktop-key') {
-          await (await import('./desktop.js')).desktopAction(s);
         } else {
           const l = page.locator(s.selector);
           if (s.op === 'click') await l.click();
@@ -276,7 +257,7 @@ export async function staging(input: Settings) {
         ? e.message
         : signal.aborted
           ? 'Interrupted or timed out'
-          : 'Staging, browser or desktop unavailable';
+          : 'Local Chrome or test site unavailable';
   } finally {
     try {
       // Screenshots are explicit opt-in and disabled during credentialed sessions.
