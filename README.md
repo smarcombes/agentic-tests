@@ -29,7 +29,7 @@ npx agentic-tests list
 `project.llm-test.json` and adds `.judge/` to `.gitignore`. It refuses to overwrite an
 existing sample file. You can edit the JSON directly or use `add`.
 
-You can also use `node /absolute/path/to/judge/dist/cli.js` without installing Agentic Tests
+You can also use `node /absolute/path/to/agentic-tests/dist/cli.js` without installing Agentic Tests
 in the target project. Pass `--repo /absolute/path/to/project` when outside its root.
 
 ## Add your first test
@@ -102,7 +102,7 @@ IDs must be unique within each file. Omit `paths` on a checklist to review the w
 repository. Model strings are passed to Claude; availability depends on your account.
 
 For compatibility, configuration remains in root-level `judge.config.json` and
-local state remains in `.judge/`. The GitHub repository is still `smarcombes/judge`.
+local state remains in `.judge/`. The GitHub repository is `smarcombes/agentic-tests`.
 
 Optional root-level `judge.config.json`:
 
@@ -204,8 +204,8 @@ tools configured by Agentic Tests.
 ## Working on Agentic Tests
 
 ```sh
-git clone https://github.com/smarcombes/judge.git
-cd judge
+git clone https://github.com/smarcombes/agentic-tests.git
+cd agentic-tests
 npm ci
 npm test
 ```
@@ -223,7 +223,7 @@ and 26 with cached npm downloads and lockfile-based installs.
 To use a local build in another project:
 
 ```sh
-npm install --save-dev /absolute/path/to/judge
+npm install --save-dev /absolute/path/to/agentic-tests
 npx agentic-tests init
 ```
 

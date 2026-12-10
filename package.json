@@ -6,11 +6,11 @@
   "author": "Severin MARCOMBES",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/smarcombes/judge.git"
+    "url": "git+https://github.com/smarcombes/agentic-tests.git"
   },
-  "homepage": "https://github.com/smarcombes/judge#readme",
+  "homepage": "https://github.com/smarcombes/agentic-tests#readme",
   "bugs": {
-    "url": "https://github.com/smarcombes/judge/issues"
+    "url": "https://github.com/smarcombes/agentic-tests/issues"
   },
   "keywords": [
     "cli",
