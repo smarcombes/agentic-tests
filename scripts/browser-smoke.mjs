@@ -40,15 +40,25 @@ try {
       plan,
       headed,
       screenshots: true,
+      viewport: {width:320,height:844},
     });
     console.log(JSON.stringify(result));
     assert.equal(result.status, 'passed');
     assert.equal(result.evidence.length, 1);
+    assert.equal(result.revisionVerified,true);
+    assert.equal(result.viewport.width,320);
+    assert.equal(result.viewport.height,844);
   }
   marker='no-release-marker';
   const dev=await staging({origin, root, local:true,plan});
   assert.equal(dev.status,'passed');assert.equal(dev.sha,null);assert.equal(dev.revisionVerified,false);
   marker=sha;
+  const controller = new AbortController();
+  controller.abort();
+  const stopped = await staging({origin,root,sha,plan,signal:controller.signal});
+  assert.equal(stopped.status,'error');assert.equal(stopped.revisionVerified,false);
+  const resumed = await staging({origin,root,sha,plan});
+  assert.equal(resumed.status,'passed');
   const bad = structuredClone(plan);
   bad.steps[0].value = 'This must fail';
   assert.equal(

@@ -6,7 +6,7 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import {
   normalizeOrigin,
-  parseSession,
+  parseSession, parseViewport,
   planFrom,
   stagingPlan,
   staging,
@@ -122,4 +122,10 @@ test('marker-free development refuses remote origins, claimed SHAs and credentia
   for(const extra of [{origin},{sha},{cookie:{name:'mock',value:'mock'}}])
     await assert.rejects(staging({...base,...extra}),/loopback/);
   assert.equal(requests,0);
+});
+
+test('responsive viewport is an exact bounded request and cannot be changed by the plan', () => {
+  assert.deepEqual(parseViewport('320x844'), {width:320,height:844});
+  for (const bad of ['239x844','320x3001','320x844.2','320x844x2','-320x844',' 320x844','']) assert.throws(()=>parseViewport(bad));
+  assert.equal(stagingPlan.safeParse({...plan,viewport:{width:320,height:844}}).success,false);
 });

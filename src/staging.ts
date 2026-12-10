@@ -70,7 +70,15 @@ export async function planFrom(root: string, file: string) {
   if (raw.length > 1024 * 1024) throw Error('Plan too large');
   return stagingPlan.parse(JSON.parse(raw.toString()));
 }
+const size = z.number().int().min(240).max(3000);
+const screen = z.object({width:size, height:size}).strict();
+export function parseViewport(text: string) {
+  const match = /^(\d{3,4})x(\d{3,4})$/.exec(text);
+  if (!match) throw Error('Expected viewport as WIDTHxHEIGHT');
+  return screen.parse({width:Number(match[1]),height:Number(match[2])});
+}
 export interface Settings {
+  viewport?: z.infer<typeof screen>;
   root: string;
   origin: string;
   sha?: string;
@@ -104,7 +112,8 @@ async function version(origin: string, sha: string, signal: AbortSignal) {
 export async function staging(input: Settings) {
   const { sha, root } = input,
     origin = normalizeOrigin(input.origin),
-    plan = stagingPlan.parse(input.plan);
+    plan = stagingPlan.parse(input.plan),
+    requested = screen.parse(input.viewport ?? {width:1280, height:720});
   if (input.local && (!['127.0.0.1','localhost','[::1]'].includes(new URL(origin).hostname) || input.cookie || sha))
     throw Error('Local development runs require loopback without credentials or a claimed revision');
   if (!input.local && (!sha || !/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(sha)))
@@ -117,6 +126,7 @@ export async function staging(input: Settings) {
     status: 'passed' | 'failed' | 'error';
   }[] = [];
   const artifacts: { kind: string; path: string; sha256: string }[] = [];
+  let viewport: {width:number; height:number; clientWidth:number; scrollWidth:number; horizontalOverflow:boolean} | undefined;
   let browser: Browser | undefined,
     page: Page | undefined,
     status: 'passed' | 'failed' | 'error' = 'error',
@@ -144,12 +154,15 @@ export async function staging(input: Settings) {
         '--disable-breakpad',
         '--disable-component-update',
       ],
-    }).catch(() => { throw new VerdictError('error', 'Could not launch local Google Chrome. Install Chrome or set JUDGE_CHROME_PATH to its executable.'); });
+    }).catch((e: unknown) => {
+      const denied = /bootstrap_check_in|Operation not permitted|Permission denied|namespace|sandbox host/i.test(String(e));
+      throw new VerdictError('error', denied ? 'Operating system denied the isolated local Chrome process' : 'Could not launch local Google Chrome. Install Chrome or set JUDGE_CHROME_PATH to its executable.');
+    });
     signal.throwIfAborted();
     const ctx = await browser.newContext({
       serviceWorkers: 'block',
       acceptDownloads: false,
-      viewport: { width: 1280, height: 720 },
+      viewport: requested,
     });
     ctx.setDefaultTimeout(7500);
     // Block foreign requests, including redirect hops. Serve the inspected response exactly once.
@@ -250,6 +263,13 @@ export async function staging(input: Settings) {
         );
       }
     }
+    viewport = await page.evaluate(() => {
+      const root = document.documentElement;
+      return {width:window.innerWidth, height:window.innerHeight, clientWidth:root.clientWidth, scrollWidth:root.scrollWidth,
+        horizontalOverflow:root.scrollWidth > root.clientWidth};
+    });
+    if (viewport.width !== requested.width || viewport.height !== requested.height)
+      throw new VerdictError('error','Page viewport differs from request');
     if(sha) await version(origin, sha, signal);
     if (blocked) throw new VerdictError('error', 'Origin policy denied');
     status = 'passed';
@@ -300,6 +320,7 @@ export async function staging(input: Settings) {
     origin,
     sha: sha ?? null,
     revisionVerified: Boolean(sha) && status === 'passed',
+    viewport,
     reason,
     evidence: artifacts,
     steps: rows,

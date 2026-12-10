@@ -1,6 +1,6 @@
 import { parseArgs } from 'node:util';
 import { realpath } from 'node:fs/promises';
-import { staging, planFrom, parseSession } from './staging.js';
+import { staging, planFrom, parseSession, parseViewport } from './staging.js';
 
 export async function stagingCommand(args: string[]) {
   const { values: v } = parseArgs({
@@ -13,6 +13,7 @@ export async function stagingCommand(args: string[]) {
       origin: { type: 'string' },
       sha: { type: 'string' },
       headed: { type: 'boolean' },
+      viewport: { type: 'string' },
       local: { type: 'boolean' },
       screenshots: { type: 'boolean' },
       'session-stdin': { type: 'boolean' },
@@ -20,7 +21,7 @@ export async function stagingCommand(args: string[]) {
   });
   if (v.help) {
     console.log(
-      'judge staging --file plan.json --origin https://your-staging (--sha <full-git-sha> | --local) [--repo path] [--headed] [--session-stdin] [--screenshots] [--json]',
+      'judge staging --file plan.json --origin https://your-staging (--sha <full-git-sha> | --local) [--repo path] [--headed] [--viewport WIDTHxHEIGHT] [--session-stdin] [--screenshots] [--json]',
     );
     return 0;
   }
@@ -49,6 +50,7 @@ export async function stagingCommand(args: string[]) {
       sha: v.sha,
       plan: await planFrom(root, v.file),
       headed: v.headed,
+      viewport: v.viewport === undefined ? undefined : parseViewport(v.viewport),
       local: v.local,
       screenshots: v.screenshots,
       cookie,

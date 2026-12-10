@@ -255,7 +255,7 @@ node dist/cli.js staging --repo /path/to/product --file test/staging/plan.json \
 
 For a plain development server without a revision marker, replace `--sha "$PRODUCT_SHA"` with `--local`. This accepts only loopback, disables credential injection, and reports `sha: null` and `revisionVerified: false`. Use the SHA-bound mode for a release check.
 
-In SHA-bound mode, serve the exact public SHA from `/lsf-version.txt`. A fresh local Chrome context checks the marker before supplying credentials and after completing the journey. Add `--headed` to watch; omit it for headless execution. Set `JUDGE_CHROME_PATH` to an absolute executable path for a nonstandard installation. No browser download is required. Chromium's OS sandbox stays enabled. No personal profile or remote-debugging connection is used.
+In SHA-bound mode, serve the exact public SHA from `/lsf-version.txt`. A fresh local Chrome context checks the marker before supplying credentials and after completing the journey. Add `--headed` to watch; omit it for headless execution. Set `JUDGE_CHROME_PATH` to an absolute executable path for a nonstandard installation. Use `--viewport 320x844` for a narrow screen. Each dimension must be between 240 and 3000 CSS pixels. The receipt includes measured viewport dimensions, document width and horizontal overflow. An inaccessible or mismatched viewport cannot pass. No browser download is required. Chromium's OS sandbox stays enabled. No personal profile or remote-debugging connection is used.
 
 ```json
 {"version":1,"id":"counter","steps":[
@@ -278,3 +278,7 @@ Exit 0 means every assertion passed, 1 means a functional assertion failed and 2
 Run `npm test` for compatibility and guardrail tests. Run `npm run test:browser` with a supported local Chromium for a real fixture that exercises clicks, persistent state, target mismatch, off-origin denial and an intentional failure. Set `JUDGE_TEST_HEADED=1` under a display to run the happy path in both modes.
 
 The optional HTTPS cookie fixture in `scripts/session-smoke.mjs` requires a locally trusted test certificate for 127.0.0.1. Supply its paths with `JUDGE_FIXTURE_TLS_KEY` and `JUDGE_FIXTURE_TLS_CERT`. The basic loopback test needs no certificate or credentials.
+
+### Concurrent full source checks
+
+Use `judge run --full --concurrency 3` to run up to three independent source assertions at once. The limit accepts integers from 1 through 8 and defaults to 1. Incremental and cached runs remain sequential. Each completed check updates the cache with an atomic rename. Console and JSON results keep checklist order even when later checks finish first. A local Claude subscription applies the same account quota to all concurrent checks.
