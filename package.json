@@ -1,0 +1,41 @@
+{
+  "name": "judge",
+  "version": "0.1.0",
+  "description": "Natural-language checks for Git repositories, powered by Claude.",
+  "license": "MIT",
+  "author": "Severin MARCOMBES",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/smarcombes/judge.git"
+  },
+  "homepage": "https://github.com/smarcombes/judge#readme",
+  "bugs": {
+    "url": "https://github.com/smarcombes/judge/issues"
+  },
+  "keywords": ["cli", "testing", "ai", "claude", "code-review"],
+  "type": "module",
+  "bin": {
+    "judge": "dist/cli.js"
+  },
+  "files": ["dist", "README.md", "LICENSE"],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "clean": "node --input-type=module -e \"import { rmSync } from 'node:fs'; rmSync('dist', { recursive: true, force: true });\"",
+    "build": "npm run clean && tsc",
+    "pretest": "npm run build",
+    "test": "node --import tsx --test test/*.test.ts",
+    "check": "tsc --noEmit",
+    "prepack": "npm run build"
+  },
+  "dependencies": {
+    "@anthropic-ai/claude-agent-sdk": "0.3.269",
+    "zod": "^4.0.0"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.0",
+    "tsx": "^4.20.0",
+    "@types/node": "^22.0.0"
+  }
+}
