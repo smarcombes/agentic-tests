@@ -279,3 +279,5 @@ Build the isolated Linux image with `docker build -f qa/desktop/Dockerfile -t ju
 ### Verification
 
 Run `npm test` for compatibility and guardrail tests. Run `npm run test:browser` with a supported local Chromium for a real fixture that exercises clicks, persistent state, target mismatch, off-origin denial and an intentional failure. Set `JUDGE_TEST_HEADED=1` under a display to run the happy path in both modes.
+
+The native fixture in `scripts/desktop-smoke.mjs` opens an X11 confirmation dialog that cannot be accepted by a DOM click. In the isolated QA image, the desktop driver presses Return and the browser confirms the result. It requires the same isolated Xvfb setup as the desktop entrypoint.
