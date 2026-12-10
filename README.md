@@ -284,3 +284,20 @@ The optional HTTPS cookie fixture in `scripts/session-smoke.mjs` requires a loca
 ### Concurrent full source checks
 
 Use `agentic-tests run --full --concurrency 3` to run up to three independent source assertions at once. The limit accepts integers from 1 through 8 and defaults to 1. Incremental and cached runs remain sequential. Each completed check updates the cache with an atomic rename. Console and JSON results keep checklist order even when later checks finish first. A local Claude subscription applies the same account quota to all concurrent checks.
+
+### Local Chrome startup and crash reports
+
+Set `AGENTIC_TESTS_DISABLE_CHROME=1` to suspend browser journeys before any request or attempt to launch the local executable. Source checks remain available. This controls this runner only.
+
+A short startup lock is shared by CLI processes under the current user's private `~/.agentic-tests/chrome` directory. Applications may supply an absolute private directory with `AGENTIC_TESTS_CHROME_STATE_DIR`. The lock is released when the first page exists, so already running healthy journeys remain concurrent. If Chrome fails to start or unexpectedly disconnects, subsequent attempts wait for a 15-minute cooldown to expire. No attempt is scheduled automatically. Operator cancellation and ordinary successful cleanup do not start a cooldown. A crash confined to one renderer is reported separately.
+
+JSON infrastructure errors include a stable `code` and return exit 2. Supervisors should use this field without parsing raw Chrome logs. Product assertion failures continue to return exit 1.
+
+| Code | Meaning |
+| --- | --- |
+| `CHROME_STARTUP_ABORTED` | Playwright observed the new process exit during startup. The underlying OS cause is unknown. |
+| `CHROME_PERMISSION_DENIED`, `CHROME_NOT_FOUND`, `CHROME_LAUNCH_FAILED` | Explicit spawn or sandbox denial, absent executable, or otherwise unclassified startup failure. A permission error during cleanup alone cannot establish the cause. |
+| `CHROME_DISCONNECTED`, `CHROME_PAGE_CRASHED` | Unexpected loss of the browser, or a crash signalled by a single page. A renderer crash does not suspend unrelated sites. |
+| `CHROME_DISABLED`, `CHROME_COOLDOWN`, `CHROME_STARTING`, `CHROME_STATE_UNAVAILABLE` | Launch did not proceed due to operator suspension, active cooldown, busy startup transaction, or unusable private state. These states do not extend the cooldown. |
+
+The default unit suite disables real Chrome launches in test workers and their child processes. The optional live browser smoke command still requires a host where the operator permits Chrome to start. No browser flags, system permissions or sandbox protections need to be changed to run the unit tests.

@@ -9,6 +9,13 @@ import {
 import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { z } from 'zod';
+import {
+  ChromeError,
+  guard,
+  launchFailure,
+  type ChromeCode,
+  type GuardOptions,
+} from './chrome-guard.js';
 
 const selector = z.string().trim().min(1).max(400);
 const text = z.string().min(1).max(2048);
@@ -71,11 +78,11 @@ export async function planFrom(root: string, file: string) {
   return stagingPlan.parse(JSON.parse(raw.toString()));
 }
 const size = z.number().int().min(240).max(3000);
-const screen = z.object({width:size, height:size}).strict();
+const screen = z.object({ width: size, height: size }).strict();
 export function parseViewport(text: string) {
   const match = /^(\d{3,4})x(\d{3,4})$/.exec(text);
   if (!match) throw Error('Expected viewport as WIDTHxHEIGHT');
-  return screen.parse({width:Number(match[1]),height:Number(match[2])});
+  return screen.parse({ width: Number(match[1]), height: Number(match[2]) });
 }
 export const stepTimeout = z.number().int().min(1000).max(60000);
 export interface Settings {
@@ -111,14 +118,25 @@ async function version(origin: string, sha: string, signal: AbortSignal) {
   if (!r.ok || (await r.text()).trim() !== sha)
     throw new VerdictError('error', 'Staging revision mismatch');
 }
-export async function staging(input: Settings) {
+export async function staging(
+  input: Settings,
+  host: GuardOptions & { launch?: typeof chromium.launch } = {},
+) {
+  const policy = guard(host);
   const { sha, root } = input,
     origin = normalizeOrigin(input.origin),
     plan = stagingPlan.parse(input.plan),
-    requested = screen.parse(input.viewport ?? {width:1280, height:720}),
+    requested = screen.parse(input.viewport ?? { width: 1280, height: 720 }),
     actionTimeout = stepTimeout.parse(input.stepTimeoutMs ?? 7500);
-  if (input.local && (!['127.0.0.1','localhost','[::1]'].includes(new URL(origin).hostname) || input.cookie || sha))
-    throw Error('Local development runs require loopback without credentials or a claimed revision');
+  if (
+    input.local &&
+    (!['127.0.0.1', 'localhost', '[::1]'].includes(new URL(origin).hostname) ||
+      input.cookie ||
+      sha)
+  )
+    throw Error(
+      'Local development runs require loopback without credentials or a claimed revision',
+    );
   if (!input.local && (!sha || !/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(sha)))
     throw Error('Expected full Git SHA');
   const stop = AbortSignal.timeout(180000);
@@ -129,24 +147,50 @@ export async function staging(input: Settings) {
     status: 'passed' | 'failed' | 'error';
   }[] = [];
   const artifacts: { kind: string; path: string; sha256: string }[] = [];
-  let viewport: {width:number; height:number; clientWidth:number; scrollWidth:number; horizontalOverflow:boolean} | undefined;
+  let viewport:
+    | {
+        width: number;
+        height: number;
+        clientWidth: number;
+        scrollWidth: number;
+        horizontalOverflow: boolean;
+      }
+    | undefined;
   let browser: Browser | undefined,
     page: Page | undefined,
     status: 'passed' | 'failed' | 'error' = 'error',
     reason: string | undefined,
     blocked = false;
+  let code: ChromeCode | undefined,
+    fault: ChromeError | undefined,
+    closing = false,
+    release: (() => void) | undefined;
+  let closed: Promise<void> | undefined;
   const close = () => {
-    void browser?.close().catch(() => {});
+    closing = true;
+    if (browser && !closed) closed = browser.close().catch(() => {});
+  };
+  const crash = (c: ChromeCode) => {
+    if (!closing && !signal.aborted && !fault) fault = new ChromeError(c);
+  };
+  const healthy = () => {
+    signal.throwIfAborted();
+    if (fault) throw fault;
   };
   signal.addEventListener('abort', close, { once: true });
   // The target marker is checked before sending any browser authentication.
   try {
-    if(sha) await version(origin, sha, signal);
+    policy.enabled();
+    signal.throwIfAborted();
+    if (sha) await version(origin, sha, signal);
     signal.throwIfAborted();
     const executablePath = process.env.JUDGE_CHROME_PATH;
     if (executablePath && !path.isAbsolute(executablePath))
       throw new VerdictError('error', 'JUDGE_CHROME_PATH must be absolute');
-    browser = await chromium.launch({
+    release = await policy.waitForTurn(signal);
+    healthy();
+    const launch = host.launch ?? chromium.launch.bind(chromium);
+    browser = await launch({
       ...(executablePath ? { executablePath } : { channel: 'chrome' }),
       headless: !input.headed,
       chromiumSandbox: true,
@@ -158,10 +202,11 @@ export async function staging(input: Settings) {
         '--disable-component-update',
       ],
     }).catch((e: unknown) => {
-      const denied = /bootstrap_check_in|Operation not permitted|Permission denied|namespace|sandbox host/i.test(String(e));
-      throw new VerdictError('error', denied ? 'Operating system denied the isolated local Chrome process' : 'Could not launch local Google Chrome. Install Chrome or set JUDGE_CHROME_PATH to its executable.');
+      throw launchFailure(e);
     });
-    signal.throwIfAborted();
+    browser.on('disconnected', () => crash('CHROME_DISCONNECTED'));
+    if (!browser.isConnected()) crash('CHROME_DISCONNECTED');
+    healthy();
     const ctx = await browser.newContext({
       serviceWorkers: 'block',
       acceptDownloads: false,
@@ -213,6 +258,10 @@ export async function staging(input: Settings) {
       ]);
     }
     page = await ctx.newPage();
+    page.on('crash', () => crash('CHROME_PAGE_CRASHED'));
+    healthy();
+    release();
+    release = undefined;
     ctx.on('page', (p) => {
       if (p !== page) {
         blocked = true;
@@ -223,6 +272,7 @@ export async function staging(input: Settings) {
       waitUntil: 'domcontentloaded',
       timeout: 20000,
     });
+    healthy();
     if (!navigation?.ok() || blocked || new URL(page.url()).origin !== origin)
       throw Error('Could not open staging');
     for (const [index, s] of plan.steps.entries()) {
@@ -244,6 +294,7 @@ export async function staging(input: Settings) {
             }
           }
         }
+        healthy();
         if (blocked || new URL(page.url()).origin !== origin)
           throw new VerdictError(
             'error',
@@ -251,6 +302,11 @@ export async function staging(input: Settings) {
           );
         rows.push({ index: index + 1, op: s.op, status: 'passed' });
       } catch (e) {
+        if (!browser.isConnected()) crash('CHROME_DISCONNECTED');
+        if (fault || signal.aborted) {
+          rows.push({ index: index + 1, op: s.op, status: 'error' });
+          healthy();
+        }
         const outcome =
           signal.aborted || blocked
             ? 'error'
@@ -268,26 +324,46 @@ export async function staging(input: Settings) {
     }
     viewport = await page.evaluate(() => {
       const root = document.documentElement;
-      return {width:window.innerWidth, height:window.innerHeight, clientWidth:root.clientWidth, scrollWidth:root.scrollWidth,
-        horizontalOverflow:root.scrollWidth > root.clientWidth};
+      return {
+        width: window.innerWidth,
+        height: window.innerHeight,
+        clientWidth: root.clientWidth,
+        scrollWidth: root.scrollWidth,
+        horizontalOverflow: root.scrollWidth > root.clientWidth,
+      };
     });
-    if (viewport.width !== requested.width || viewport.height !== requested.height)
-      throw new VerdictError('error','Page viewport differs from request');
-    if(sha) await version(origin, sha, signal);
+    if (
+      viewport.width !== requested.width ||
+      viewport.height !== requested.height
+    )
+      throw new VerdictError('error', 'Page viewport differs from request');
+    if (sha) await version(origin, sha, signal);
+    healthy();
     if (blocked) throw new VerdictError('error', 'Origin policy denied');
     status = 'passed';
   } catch (e) {
-    status = e instanceof VerdictError ? e.verdict : 'error';
-    reason =
-      e instanceof VerdictError
-        ? e.message
-        : signal.aborted
-          ? 'Interrupted or timed out'
-          : 'Local Chrome or test site unavailable';
+    if (browser && !browser.isConnected()) crash('CHROME_DISCONNECTED');
+    const issue = fault ?? e;
+    if (!signal.aborted && issue instanceof ChromeError) fault = issue;
+    status =
+      !signal.aborted && issue instanceof VerdictError
+        ? issue.verdict
+        : 'error';
+    reason = signal.aborted
+      ? 'Interrupted or timed out'
+      : issue instanceof VerdictError
+        ? issue.message
+        : 'Local Chrome or test site unavailable';
   } finally {
     try {
       // Screenshots are explicit opt-in and disabled during credentialed sessions.
-      if (input.screenshots && !input.cookie && page && !signal.aborted) {
+      if (
+        input.screenshots &&
+        !input.cookie &&
+        page &&
+        !signal.aborted &&
+        !fault
+      ) {
         const parent = path.join(root, '.judge', 'artifacts');
         await mkdir(parent, { recursive: true, mode: 0o700 });
         if (
@@ -313,7 +389,43 @@ export async function staging(input: Settings) {
       status = 'error';
       reason = 'Evidence collection failed';
     }
-    await browser?.close().catch(() => {});
+    // Never call a host failure a product assertion or mask the crash by trying
+    // to capture evidence from its dead page. Do not penalize intentional closes.
+    if (!signal.aborted && fault) {
+      status = 'error';
+      reason = fault.message;
+      code = fault.code;
+      if (
+        [
+          'CHROME_STARTUP_ABORTED',
+          'CHROME_DISCONNECTED',
+          'CHROME_PERMISSION_DENIED',
+          'CHROME_NOT_FOUND',
+          'CHROME_LAUNCH_FAILED',
+        ].includes(code)
+      ) {
+        try {
+          policy.record();
+        } catch {
+          code = 'CHROME_STATE_UNAVAILABLE';
+          reason = new ChromeError(code).message;
+        }
+      }
+    } else if (signal.aborted) {
+      status = 'error';
+      reason = 'Interrupted or timed out';
+    }
+    close();
+    await closed;
+    try {
+      release?.();
+    } catch {
+      if (!code && !signal.aborted) {
+        status = 'error';
+        code = 'CHROME_STATE_UNAVAILABLE';
+        reason = new ChromeError(code).message;
+      }
+    }
     signal.removeEventListener('abort', close);
   }
   return {
@@ -325,6 +437,7 @@ export async function staging(input: Settings) {
     revisionVerified: Boolean(sha) && status === 'passed',
     viewport,
     reason,
+    ...(code ? { code } : {}),
     evidence: artifacts,
     steps: rows,
   };

@@ -35,7 +35,7 @@
     "clean": "node --input-type=module -e \"import { rmSync } from 'node:fs'; rmSync('dist', { recursive: true, force: true });\"",
     "build": "npm run clean && tsc",
     "pretest": "npm run build",
-    "test": "node --import tsx --test test/*.test.ts",
+    "test": "node --import ./test/no-browser.mjs --import tsx --test test/*.test.ts",
     "check": "tsc --noEmit",
     "prepack": "npm run build",
     "test:browser": "npm run build && node scripts/browser-smoke.mjs"
