@@ -77,7 +77,9 @@ export function parseViewport(text: string) {
   if (!match) throw Error('Expected viewport as WIDTHxHEIGHT');
   return screen.parse({width:Number(match[1]),height:Number(match[2])});
 }
+export const stepTimeout = z.number().int().min(1000).max(60000);
 export interface Settings {
+  stepTimeoutMs?: number;
   viewport?: z.infer<typeof screen>;
   root: string;
   origin: string;
@@ -113,7 +115,8 @@ export async function staging(input: Settings) {
   const { sha, root } = input,
     origin = normalizeOrigin(input.origin),
     plan = stagingPlan.parse(input.plan),
-    requested = screen.parse(input.viewport ?? {width:1280, height:720});
+    requested = screen.parse(input.viewport ?? {width:1280, height:720}),
+    actionTimeout = stepTimeout.parse(input.stepTimeoutMs ?? 7500);
   if (input.local && (!['127.0.0.1','localhost','[::1]'].includes(new URL(origin).hostname) || input.cookie || sha))
     throw Error('Local development runs require loopback without credentials or a claimed revision');
   if (!input.local && (!sha || !/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(sha)))
@@ -164,7 +167,7 @@ export async function staging(input: Settings) {
       acceptDownloads: false,
       viewport: requested,
     });
-    ctx.setDefaultTimeout(7500);
+    ctx.setDefaultTimeout(actionTimeout);
     // Block foreign requests, including redirect hops. Serve the inspected response exactly once.
     await ctx.route('**/*', async (r) => {
       try {

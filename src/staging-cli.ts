@@ -14,6 +14,7 @@ export async function stagingCommand(args: string[]) {
       sha: { type: 'string' },
       headed: { type: 'boolean' },
       viewport: { type: 'string' },
+      'step-timeout-ms': { type: 'string' },
       local: { type: 'boolean' },
       screenshots: { type: 'boolean' },
       'session-stdin': { type: 'boolean' },
@@ -21,7 +22,7 @@ export async function stagingCommand(args: string[]) {
   });
   if (v.help) {
     console.log(
-      'judge staging --file plan.json --origin https://your-staging (--sha <full-git-sha> | --local) [--repo path] [--headed] [--viewport WIDTHxHEIGHT] [--session-stdin] [--screenshots] [--json]',
+      'judge staging --file plan.json --origin https://your-staging (--sha <full-git-sha> | --local) [--repo path] [--headed] [--viewport WIDTHxHEIGHT] [--step-timeout-ms 1000..60000] [--session-stdin] [--screenshots] [--json]',
     );
     return 0;
   }
@@ -50,6 +51,7 @@ export async function stagingCommand(args: string[]) {
       sha: v.sha,
       plan: await planFrom(root, v.file),
       headed: v.headed,
+      stepTimeoutMs: v['step-timeout-ms'] === undefined ? undefined : Number(v['step-timeout-ms']),
       viewport: v.viewport === undefined ? undefined : parseViewport(v.viewport),
       local: v.local,
       screenshots: v.screenshots,
