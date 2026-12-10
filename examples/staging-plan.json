@@ -1,0 +1,1 @@
+{"version":1,"id":"counter","steps":[{"op":"expect","selector":"h1","value":"Counter"},{"op":"click","selector":"#increase"},{"op":"expect","selector":"output","value":"1"},{"op":"reload"},{"op":"expect","selector":"output","value":"1"}]}

@@ -5,8 +5,8 @@ Write assertions such as “Every private API route checks the session before re
 user data” or “The documented endpoints match the implementation.” Judge launches
 a Claude agent for each assertion and reports PASS, FAIL or ERROR with details.
 
-This version reviews source files. It cannot run your app, use a browser or execute
-shell commands. Keep Vitest, Jest or other executable tests alongside it.
+The default `run` command reviews source files without a browser or shell. The dedicated
+`staging` command verifies deployed browser journeys. Keep Vitest, Jest or other executable tests alongside it.
 
 ## Requirements
 
@@ -243,3 +243,42 @@ publishes or needs npm or Anthropic credentials.
 
 [MIT](LICENSE) © 2026 Severin MARCOMBES. Third-party dependencies retain their own
 licenses; the Claude Agent SDK and service are subject to Anthropic's terms.
+
+## Stage a browser journey
+
+Judge's original `run` command still evaluates source assertions. Use `staging` for executable browser acceptance checks. Run your local app and point Judge at its loopback URL, or at a dedicated HTTPS staging site. Both use Google Chrome installed on this machine. Never pass a customer or production domain, personal cookies, or a live user's credentials. The origin and expected Git SHA come separately from the checked-out suite.
+
+```sh
+node dist/cli.js staging --repo /path/to/product --file test/staging/plan.json \
+  --origin http://localhost:3000 --sha "$PRODUCT_SHA" --json
+```
+
+For a plain development server without a revision marker, replace `--sha "$PRODUCT_SHA"` with `--local`. This accepts only loopback, disables credential injection, and reports `sha: null` and `revisionVerified: false`. Use the SHA-bound mode for a release check.
+
+In SHA-bound mode, serve the exact public SHA from `/lsf-version.txt`. A fresh local Chrome context checks the marker before supplying credentials and after completing the journey. Add `--headed` to watch; omit it for headless execution. Set `JUDGE_CHROME_PATH` to an absolute executable path for a nonstandard installation. Use `--step-timeout-ms 45000` for a slow login callback (default 7500, range 1000–60000). The journey deadline remains three minutes. Use `--viewport 320x844` for a narrow screen. Each dimension must be between 240 and 3000 CSS pixels. The receipt includes measured viewport dimensions, document width and horizontal overflow. An inaccessible or mismatched viewport cannot pass. No browser download is required. Chromium's OS sandbox stays enabled. No personal profile or remote-debugging connection is used.
+
+```json
+{"version":1,"id":"counter","steps":[
+  {"op":"expect","selector":"h1","value":"Counter"},
+  {"op":"click","selector":"#increase"},
+  {"op":"expect","selector":"output","value":"1"},
+  {"op":"reload"},
+  {"op":"expect","selector":"output","value":"1"}
+]}
+```
+
+The journey starts at `/`. Supported steps are `fill`, `click`, `reload`, and `expect` (visible element containing text). End with an assertion. Use stable locators. The suite cannot execute shell or browser JavaScript or choose the origin. Off-origin requests/redirects, popups and WebSockets are blocked. The runner is for same-origin test sites; self-host necessary assets. Use this local runner for trusted development projects. Limit 60 steps and 180 seconds per journey.
+
+Use `--session-stdin` to read a freshly minted **staging-only** session cookie as JSON with exactly `name` and `value` from a pipe. Judge restricts it to the supplied HTTPS host, HttpOnly, SameSite Strict and a fresh context. The supervising application must issue and revoke the ephemeral account/token. Judge never signs in as a real user, prints the cookie, or requests a production account. Pass neither credentials nor session storage in the plan or argv. Credentialed runs never produce screen captures. Screenshots from synthetic, unauthenticated runs require `--screenshots` and are stored under the local private `.judge/artifacts` directory. Do not retain screenshots of private data.
+
+Exit 0 means every assertion passed, 1 means a functional assertion failed and 2 means invalid input, wrong version, policy/runner failure, or interruption. JSON results carry the origin, expected SHA, ordered step statuses and evidence paths plus hashes. Old cache entries cannot satisfy staging checks.
+
+### Verification
+
+Run `npm test` for compatibility and guardrail tests. Run `npm run test:browser` with a supported local Chromium for a real fixture that exercises clicks, persistent state, target mismatch, off-origin denial and an intentional failure. Set `JUDGE_TEST_HEADED=1` under a display to run the happy path in both modes.
+
+The optional HTTPS cookie fixture in `scripts/session-smoke.mjs` requires a locally trusted test certificate for 127.0.0.1. Supply its paths with `JUDGE_FIXTURE_TLS_KEY` and `JUDGE_FIXTURE_TLS_CERT`. The basic loopback test needs no certificate or credentials.
+
+### Concurrent full source checks
+
+Use `judge run --full --concurrency 3` to run up to three independent source assertions at once. The limit accepts integers from 1 through 8 and defaults to 1. Incremental and cached runs remain sequential. Each completed check updates the cache with an atomic rename. Console and JSON results keep checklist order even when later checks finish first. A local Claude subscription applies the same account quota to all concurrent checks.

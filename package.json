@@ -12,12 +12,22 @@
   "bugs": {
     "url": "https://github.com/smarcombes/judge/issues"
   },
-  "keywords": ["cli", "testing", "ai", "claude", "code-review"],
+  "keywords": [
+    "cli",
+    "testing",
+    "ai",
+    "claude",
+    "code-review"
+  ],
   "type": "module",
   "bin": {
     "judge": "dist/cli.js"
   },
-  "files": ["dist", "README.md", "LICENSE"],
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
   "engines": {
     "node": ">=22"
   },
@@ -27,15 +37,17 @@
     "pretest": "npm run build",
     "test": "node --import tsx --test test/*.test.ts",
     "check": "tsc --noEmit",
-    "prepack": "npm run build"
+    "prepack": "npm run build",
+    "test:browser": "npm run build && node scripts/browser-smoke.mjs"
   },
   "dependencies": {
     "@anthropic-ai/claude-agent-sdk": "0.3.269",
+    "playwright-core": "^1.65.1",
     "zod": "^4.0.0"
   },
   "devDependencies": {
-    "typescript": "^5.9.0",
+    "@types/node": "^22.0.0",
     "tsx": "^4.20.0",
-    "@types/node": "^22.0.0"
+    "typescript": "^5.9.0"
   }
 }

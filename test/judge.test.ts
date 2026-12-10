@@ -28,3 +28,36 @@ test('CLI accepts a repository root reached through a symlink',()=>fixture(async
   assert.equal(JSON.parse(output)[0].id,'x');
  } finally {await rm(aliasDir,{recursive:true,force:true});}
 }));
+
+test('full source checks overlap within bounds, checkpoint out of order, emit in manifest order and retain all cache entries',()=>fixture(async root=>{
+  const {readFile}=await import('node:fs/promises');
+  await writeFile(path.join(root,'app.llm-test.json'),JSON.stringify({version:1,tests:[{id:'checks',checklist:['first','second','third','fourth']}]}));
+  let active=0,peak=0,release!:()=>void;
+  const gate=new Promise<void>(r=>{release=r;}), emitted:number[]=[], timed=AbortSignal.timeout(10000);
+  const agent=async({item}:any)=>{
+    active++;peak=Math.max(peak,active);
+    try {
+      if(item.index===0) await new Promise<void>((ok,fail)=>{gate.then(ok,fail);timed.addEventListener('abort',()=>fail(Error('sequential deadlock')),{once:true});});
+      if(item.index===2){
+        // Item two completed and was checkpointed while item one was still blocked.
+        const state=JSON.parse(await readFile(path.join(root,'.judge/state.json'),'utf8'));
+        assert.equal(Object.keys(state).length,1);release();
+      }
+      return {verdict:pass};
+    }finally{active--;}
+  };
+  const report=await run(root,{full:true,concurrency:2,onResult:r=>emitted.push(r.item)},agent);
+  assert.equal(peak,2);assert.equal(report.exitCode,0);
+  assert.deepEqual(emitted,[1,2,3,4]);assert.deepEqual(report.results.map(x=>x.item),emitted);
+  const state=JSON.parse(await readFile(path.join(root,'.judge/state.json'),'utf8'));
+  assert.equal(Object.keys(state).length,4);
+  const cached=await run(root,{concurrency:2},async()=>{throw Error('unexpected');});
+  assert.ok(cached.results.every(r=>r.mode==='cached'));
+}));
+test('full source concurrency defaults to one and rejects unsupported limits',()=>fixture(async root=>{
+  await writeFile(path.join(root,'app.llm-test.json'),JSON.stringify({version:1,tests:[{id:'checks',checklist:['a','b','c']}]}));
+  let active=0,peak=0;
+  await run(root,{full:true},async()=>{active++;peak=Math.max(peak,active);await new Promise(r=>setTimeout(r,5));active--;return {verdict:pass};});
+  assert.equal(peak,1);
+  for(const concurrency of [0,9,1.2,NaN])await assert.rejects(run(root,{full:true,concurrency}),/integer/);
+}));
