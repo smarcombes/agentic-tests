@@ -281,3 +281,5 @@ Build the isolated Linux image with `docker build -f qa/desktop/Dockerfile -t ju
 Run `npm test` for compatibility and guardrail tests. Run `npm run test:browser` with a supported local Chromium for a real fixture that exercises clicks, persistent state, target mismatch, off-origin denial and an intentional failure. Set `JUDGE_TEST_HEADED=1` under a display to run the happy path in both modes.
 
 The native fixture in `scripts/desktop-smoke.mjs` opens an X11 confirmation dialog that cannot be accepted by a DOM click. In the isolated QA image, the desktop driver presses Return and the browser confirms the result. It requires the same isolated Xvfb setup as the desktop entrypoint.
+
+For the credential path, `scripts/session-smoke.mjs` checks an HTTPS fixture using a short-lived synthetic cookie. It asserts rejection before login, a visible protected view after injection, and rejection after revocation. Run inside a disposable test VM with `JUDGE_FIXTURE_TLS_KEY` and `JUDGE_FIXTURE_TLS_CERT` pointing to a certificate for 127.0.0.1. Trust its fixture CA in that VM's Node and browser stores only. No account or CA changes are needed on your personal computer.
