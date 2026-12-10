@@ -11,7 +11,7 @@ export async function run(root:string,options:{full?:boolean;concurrency?:number
   const items=await discover(root);
   const dir=path.join(root,'.judge');
   await mkdir(dir,{recursive:true});
-  const lock=await open(path.join(dir,'run.lock'),'wx').catch(()=>{throw Error('Judge is already running, or .judge/run.lock is stale');});
+  const lock=await open(path.join(dir,'run.lock'),'wx').catch(()=>{throw Error('Agentic Tests is already running, or .judge/run.lock is stale');});
   try {
     let state:Record<string,RecordEntry>={};
     try {
@@ -37,7 +37,7 @@ export async function run(root:string,options:{full?:boolean;concurrency?:number
           try {
             result=await agent({root,item,...context,previous});
             result.verdict=verdict(result.verdict);
-            if(await snapshot(root)!==before||git(root,['rev-parse','HEAD']).trim()!==commit)throw Error('Repository changed during review; rerun Judge');
+            if(await snapshot(root)!==before||git(root,['rev-parse','HEAD']).trim()!==commit)throw Error('Repository changed during review; rerun Agentic Tests');
           }catch(e){result={verdict:{status:'error',summary:e instanceof Error?e.message:String(e),findings:[]}};}
           const entry={commit,fingerprint:before,clean:wasClean,verdict:result.verdict,timestamp:new Date().toISOString()};
           // A single writer atomically checkpoints every finished assertion, including out-of-order completions.

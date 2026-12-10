@@ -1,5 +1,5 @@
 {
-  "name": "judge",
+  "name": "agentic-tests",
   "version": "0.1.0",
   "description": "Natural-language checks for Git repositories, powered by Claude.",
   "license": "MIT",
@@ -21,7 +21,7 @@
   ],
   "type": "module",
   "bin": {
-    "judge": "dist/cli.js"
+    "agentic-tests": "dist/cli.js"
   },
   "files": [
     "dist",

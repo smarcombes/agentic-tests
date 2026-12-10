@@ -22,7 +22,7 @@ export async function stagingCommand(args: string[]) {
   });
   if (v.help) {
     console.log(
-      'judge staging --file plan.json --origin https://your-staging (--sha <full-git-sha> | --local) [--repo path] [--headed] [--viewport WIDTHxHEIGHT] [--step-timeout-ms 1000..60000] [--session-stdin] [--screenshots] [--json]',
+      'agentic-tests staging --file plan.json --origin https://your-staging (--sha <full-git-sha> | --local) [--repo path] [--headed] [--viewport WIDTHxHEIGHT] [--step-timeout-ms 1000..60000] [--session-stdin] [--screenshots] [--json]',
     );
     return 0;
   }

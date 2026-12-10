@@ -1,8 +1,8 @@
-# Judge
+# Agentic Tests
 
-Judge adds natural-language checks to any Git project, including Next.js apps.
+Agentic Tests adds natural-language checks to any Git project, including Next.js apps.
 Write assertions such as “Every private API route checks the session before reading
-user data” or “The documented endpoints match the implementation.” Judge launches
+user data” or “The documented endpoints match the implementation.” Agentic Tests launches
 a Claude agent for each assertion and reports PASS, FAIL or ERROR with details.
 
 The default `run` command reviews source files without a browser or shell. The dedicated
@@ -17,20 +17,19 @@ The default `run` command reviews source files without a browser or shell. The d
 
 ## Installation
 
-The npm package name is `judge`. Until the first release is published, install
-from source (see [Working on Judge](#working-on-judge)). After publication:
+Install the `agentic-tests` npm package:
 
 ```sh
-npm install --save-dev judge
-npx judge init
-npx judge list
+npm install --save-dev agentic-tests
+npx agentic-tests init
+npx agentic-tests list
 ```
 
-`judge init` creates a sample
+`agentic-tests init` creates a sample
 `project.llm-test.json` and adds `.judge/` to `.gitignore`. It refuses to overwrite an
 existing sample file. You can edit the JSON directly or use `add`.
 
-You can also use `node /absolute/path/to/judge/dist/cli.js` without installing Judge
+You can also use `node /absolute/path/to/judge/dist/cli.js` without installing Agentic Tests
 in the target project. Pass `--repo /absolute/path/to/project` when outside its root.
 
 ## Add your first test
@@ -38,7 +37,7 @@ in the target project. Pass `--repo /absolute/path/to/project` when outside its 
 For a project with a `src` directory:
 
 ```sh
-pnpm exec judge add --id auth --model sonnet --path src \
+pnpm exec agentic-tests add --id auth --model sonnet --path src \
   --check "Every private API route checks the session before accessing user data." \
   --check "API error responses never expose credentials or secrets."
 ```
@@ -52,7 +51,7 @@ They must exist; globs are not supported.
 To compare documentation and implementation:
 
 ```sh
-pnpm exec judge add --id docs-sync --type sync --path docs --path src \
+pnpm exec agentic-tests add --id docs-sync --type sync --path docs --path src \
   --check "Documented endpoints, request parameters and response formats match the implementation in both directions."
 ```
 
@@ -61,11 +60,11 @@ pnpm exec judge add --id docs-sync --type sync --path docs --path src \
 ## List and run
 
 ```sh
-pnpm exec judge list
-pnpm exec judge run
-pnpm exec judge run --full
-pnpm exec judge run --json
-pnpm exec judge list --repo /absolute/path/to/another-project
+pnpm exec agentic-tests list
+pnpm exec agentic-tests run
+pnpm exec agentic-tests run --full
+pnpm exec agentic-tests run --json
+pnpm exec agentic-tests list --repo /absolute/path/to/another-project
 ```
 
 `run` is the default command. `--full` forces fresh reviews. `--json` produces a
@@ -75,7 +74,7 @@ tests sequentially; there is no individual-test filter in this version.
 
 ## JSON test files
 
-Judge discovers tracked and non-ignored untracked `*.llm-test.json` files recursively:
+Agentic Tests discovers tracked and non-ignored untracked `*.llm-test.json` files recursively:
 
 ```json
 {
@@ -102,6 +101,9 @@ Judge discovers tracked and non-ignored untracked `*.llm-test.json` files recurs
 IDs must be unique within each file. Omit `paths` on a checklist to review the whole
 repository. Model strings are passed to Claude; availability depends on your account.
 
+For compatibility, configuration remains in root-level `judge.config.json` and
+local state remains in `.judge/`. The GitHub repository is still `smarcombes/judge`.
+
 Optional root-level `judge.config.json`:
 
 ```json
@@ -127,13 +129,13 @@ Once a local review starts, an error does not silently retry with a billable API
 ```sh
 # Existing local Claude installation:
 claude auth login
-pnpm exec judge run --auth local
+pnpm exec agentic-tests run --auth local
 
 # Alternatively, set ANTHROPIC_API_KEY in your shell or CI secret settings:
-pnpm exec judge run --auth api
+pnpm exec agentic-tests run --auth api
 ```
 
-Judge does not load `.env` files itself or implement a login flow. Live authentication
+Agentic Tests does not load `.env` files itself or implement a login flow. Live authentication
 has not been validated in this workspace; verify it on your authenticated machine.
 
 Anthropic's documentation states that third-party products need prior approval to
@@ -149,14 +151,14 @@ Merge these scripts into your project's `package.json`:
 ```json
 {
   "scripts": {
-    "test": "vitest run && judge",
-    "test:judge": "judge"
+    "test": "vitest run && agentic-tests",
+    "test:agentic": "agentic-tests"
   }
 }
 ```
 
-Use your existing runner instead of Vitest if needed. `&&` runs Judge only after the
-ordinary tests pass. Judge never rewrites your test scripts.
+Use your existing runner instead of Vitest if needed. `&&` runs Agentic Tests only after the
+ordinary tests pass. Agentic Tests never rewrites your test scripts.
 
 ## Results and incremental reviews
 
@@ -175,10 +177,10 @@ FAIL auth[1] (full) — A private route reads user data without a session check.
 | FAIL | Assertion contradicted, with expected/actual details | 1 |
 | ERROR | Review could not establish a verdict or execution failed | 2, takes priority |
 
-Judge saves the last completed report in `.judge/report.json` and per-item history
+Agentic Tests saves the last completed report in `.judge/report.json` and per-item history
 in `.judge/state.json`. Keep `.judge/` ignored, including when using `add` without
 `init`. Unchanged content reuses both passes and failures. Errors are retried.
-When a previous review was on a clean ancestor commit, Judge supplies the diff and
+When a previous review was on a clean ancestor commit, Agentic Tests supplies the diff and
 prior findings to the agent. Changed dirty baselines trigger a full review.
 Changes outside your selected paths also invalidate the cache to cover dependencies.
 Ignored files are outside the cache guarantees. Use `--full` whenever you need a
@@ -191,15 +193,15 @@ fresh assessment, including after a provider model-alias update.
 - **Invalid scope:** use existing repository-relative files or directories.
 - **Missing credentials:** select an auth mode explicitly; check your local login or exported API key.
 - **Invalid state:** delete `.judge/state.json` to rebuild the disposable cache. `--full` does not repair malformed JSON.
-- **Run lock left behind:** after confirming no Judge process is active, remove `.judge/run.lock`.
+- **Run lock left behind:** after confirming no Agentic Tests process is active, remove `.judge/run.lock`.
 - **Interrupted add:** after checking no add is active, remove the target's `.lock` and inspect/remove its `.tmp` file before retrying.
 - **Runtime proof required:** use an executable test runner; this version only reads code.
 
 LLM reviews are probabilistic. Read tools are not an OS sandbox. Selected repository
 content is sent to Claude for evaluation. There are no shell, write, browser or MCP
-tools configured by Judge.
+tools configured by Agentic Tests.
 
-## Working on Judge
+## Working on Agentic Tests
 
 ```sh
 git clone https://github.com/smarcombes/judge.git
@@ -222,11 +224,11 @@ To use a local build in another project:
 
 ```sh
 npm install --save-dev /absolute/path/to/judge
-npx judge init
+npx agentic-tests init
 ```
 
 Build first with `npm run build` (or `npm test`). Generated output, dependencies,
-credentials, and Judge's local state are excluded from Git. The npm package
+credentials, and Agentic Tests's local state are excluded from Git. The npm package
 includes only compiled output, package metadata, README, and license.
 
 Contributions are welcome via issues and pull requests. Include a regression test
@@ -234,7 +236,7 @@ for behavior changes and run `npm test` before submitting.
 
 ## Publishing
 
-Maintainers: confirm ownership of the `judge` name on npm before the first release.
+Maintainers: confirm ownership of the `agentic-tests` name on npm before the first release.
 Run `npm ci`, `npm test`, and `npm pack --dry-run` before `npm publish`.
 The `prepack` hook always builds fresh output. Publishing is manual; CI never
 publishes or needs npm or Anthropic credentials.
@@ -246,7 +248,7 @@ licenses; the Claude Agent SDK and service are subject to Anthropic's terms.
 
 ## Stage a browser journey
 
-Judge's original `run` command still evaluates source assertions. Use `staging` for executable browser acceptance checks. Run your local app and point Judge at its loopback URL, or at a dedicated HTTPS staging site. Both use Google Chrome installed on this machine. Never pass a customer or production domain, personal cookies, or a live user's credentials. The origin and expected Git SHA come separately from the checked-out suite.
+Agentic Tests's original `run` command still evaluates source assertions. Use `staging` for executable browser acceptance checks. Run your local app and point Agentic Tests at its loopback URL, or at a dedicated HTTPS staging site. Both use Google Chrome installed on this machine. Never pass a customer or production domain, personal cookies, or a live user's credentials. The origin and expected Git SHA come separately from the checked-out suite.
 
 ```sh
 node dist/cli.js staging --repo /path/to/product --file test/staging/plan.json \
@@ -269,7 +271,7 @@ In SHA-bound mode, serve the exact public SHA from `/lsf-version.txt`. A fresh l
 
 The journey starts at `/`. Supported steps are `fill`, `click`, `reload`, and `expect` (visible element containing text). End with an assertion. Use stable locators. The suite cannot execute shell or browser JavaScript or choose the origin. Off-origin requests/redirects, popups and WebSockets are blocked. The runner is for same-origin test sites; self-host necessary assets. Use this local runner for trusted development projects. Limit 60 steps and 180 seconds per journey.
 
-Use `--session-stdin` to read a freshly minted **staging-only** session cookie as JSON with exactly `name` and `value` from a pipe. Judge restricts it to the supplied HTTPS host, HttpOnly, SameSite Strict and a fresh context. The supervising application must issue and revoke the ephemeral account/token. Judge never signs in as a real user, prints the cookie, or requests a production account. Pass neither credentials nor session storage in the plan or argv. Credentialed runs never produce screen captures. Screenshots from synthetic, unauthenticated runs require `--screenshots` and are stored under the local private `.judge/artifacts` directory. Do not retain screenshots of private data.
+Use `--session-stdin` to read a freshly minted **staging-only** session cookie as JSON with exactly `name` and `value` from a pipe. Agentic Tests restricts it to the supplied HTTPS host, HttpOnly, SameSite Strict and a fresh context. The supervising application must issue and revoke the ephemeral account/token. Agentic Tests never signs in as a real user, prints the cookie, or requests a production account. Pass neither credentials nor session storage in the plan or argv. Credentialed runs never produce screen captures. Screenshots from synthetic, unauthenticated runs require `--screenshots` and are stored under the local private `.judge/artifacts` directory. Do not retain screenshots of private data.
 
 Exit 0 means every assertion passed, 1 means a functional assertion failed and 2 means invalid input, wrong version, policy/runner failure, or interruption. JSON results carry the origin, expected SHA, ordered step statuses and evidence paths plus hashes. Old cache entries cannot satisfy staging checks.
 
@@ -281,4 +283,4 @@ The optional HTTPS cookie fixture in `scripts/session-smoke.mjs` requires a loca
 
 ### Concurrent full source checks
 
-Use `judge run --full --concurrency 3` to run up to three independent source assertions at once. The limit accepts integers from 1 through 8 and defaults to 1. Incremental and cached runs remain sequential. Each completed check updates the cache with an atomic rename. Console and JSON results keep checklist order even when later checks finish first. A local Claude subscription applies the same account quota to all concurrent checks.
+Use `agentic-tests run --full --concurrency 3` to run up to three independent source assertions at once. The limit accepts integers from 1 through 8 and defaults to 1. Incremental and cached runs remain sequential. Each completed check updates the cache with an atomic rename. Console and JSON results keep checklist order even when later checks finish first. A local Claude subscription applies the same account quota to all concurrent checks.
